@@ -3125,18 +3125,19 @@ const StrategicPlanner = (() => {
           }
         }
         // Also evaluate nearby prime settlement spots for Explorers (not Astronomers)
-        if (exp.type === 'EXPLORADOR' && !hap.isNegative && expansion >= 0.45 && settlements < 4) {
+        if (exp.type === 'EXPLORADOR' && !hap.isNegative && (settlements === 0 || (expansion >= 0.45 && settlements < 4))) {
+          const minSiteScore = settlements === 0 ? 0 : 75;
           for (const t of Object.values(state.tiles)) {
             const dist = HexMath.distance(exp.coord, t.coord);
             if (dist > 5) continue;
             const sScore = scoreSettlementSite(state, intel, t.coord);
-            if (sScore > 75) {
+            if (sScore > minSiteScore) {
               cands.push({
                 coord: t.coord,
                 targetKind: 'SETTLE',
                 estCost: Math.ceil(dist / 2),
                 risk: 0,
-                score: sScore * expansion * 0.9 - dist * 6
+                score: (settlements === 0 ? (sScore * 1.15 + 110) : (sScore * expansion * 0.9)) - dist * 6
               });
             }
           }
@@ -3245,7 +3246,7 @@ const UnitEvaluator = (() => {
         const risk = BoardAnalyzer.evaluateGradualRisk(state, unit, unit.coord, intel.threatMap);
 
         const expBonus = intel.settlements === 0
-          ? (gainedCount >= 2 ? 128 : (gainedCount >= 1 || state.turnNumber >= 2 ? 96 : 36))
+          ? (gainedCount >= 2 ? 185 : (gainedCount >= 1 || state.turnNumber >= 2 ? 155 : 55))
           : Math.round((siteQuality * 0.35 + 48) * prio.expansion - (intel.settlements >= 3 ? 28 : 0));
         const hapPen = fPrev.happinessAfter < 0 ? -85 : (fPrev.happinessAfter === 0 && intel.settlements >= 2 ? -18 : 0);
         const riskPen = (!winsNow && risk.lethal && intel.settlements > 0) ? -Math.round(risk.riskScore * 0.65) : 0;
@@ -3401,7 +3402,7 @@ const UnitEvaluator = (() => {
         }
 
         // Civ special setup
-        if (civ === 'MAIA') {
+        if (civ === 'MAIA' && unit.type === 'ASTRONOMO') {
           let r2Val = 0, r2N = 0;
           for (const n of HexMath.hexesWithinRadius(dest, 2, true)) {
             const nt = Rules.tileAt(state, n);
